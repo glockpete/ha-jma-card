@@ -30,6 +30,7 @@ function registry() {
     "sensor.jma_chiyoda_japan": e("sensor.jma_chiyoda_japan", chiyoda, "jma", "japan"),
     "sensor.jma_chiyoda_tsunami": e("sensor.jma_chiyoda_tsunami", chiyoda, "jma", "tsunami"),
     "sensor.jma_chiyoda_heat_alert": e("sensor.jma_chiyoda_heat_alert", chiyoda, "jma", "heat_alert"),
+    "sensor.jma_chiyoda_volcano": e("sensor.jma_chiyoda_volcano", chiyoda, "jma", "volcano"),
     // a second area of the same integration, and an unrelated weather entity: neither may be picked for the Chiyoda card
     "weather.jma_osaka": e("weather.jma_osaka", "dev_osaka", "jma", "weather"),
     "sensor.jma_osaka_wbgt": e("sensor.jma_osaka_wbgt", "dev_osaka", "jma", "wbgt"),
@@ -86,6 +87,17 @@ const EXTRA = {
   tsunami: mk("sensor.jma_chiyoda_tsunami", "warning", { home_area: "東京湾内湾", home_height: "高い", home_height_m: 3 }),
   heat: mk("sensor.jma_chiyoda_heat_alert", "alert", { tomorrow: "none", wbgt_max: 31.2, wbgt_date: "2026-08-01", target_today: "2026-08-01" }),
   lightningCounter: mk("sensor.strikes_counter", "3", {}),
+  // made-up volcano entries in ha-jma 0.8.0's attribute shape (not real bulletins)
+  volcano: mk("sensor.jma_chiyoda_volcano", "3", { count: 3, radius_km: 50, max_listed: 10, volcanoes: [
+    { code: "999", name_ja: "テスト山", name_en: "Testyama", level: 3, level_system: true, kind_code: "13",
+      kind_ja: "噴火警報（火口周辺）", kind_en: "Level 3 (Restriction on proximity to the volcano)", headline: "入山規制",
+      report_time: iso(3600000), relevance: "distance", distance_km: 42.4, jma_url: "https://www.jma.go.jp/bosai/map.html#contents=volcano" },
+    { code: "998", name_ja: "見本岳", name_en: "Mihondake", level: 2, level_system: false, kind_code: "22",
+      kind_ja: "火口周辺危険", kind_en: "Caution advised around the crater", relevance: "municipality", distance_km: null,
+      jma_url: "https://evil.example/" },
+    { code: "997", name_ja: "静山", name_en: "Shizuyama", level: 1, level_system: true, kind_code: "11",
+      kind_en: "Level 1 (Potential for increased activity)", distance_km: 12 },
+  ] }),
 };
 
 /** An hourly forecast in the shape Home Assistant's forecast subscription sends, starting at the current hour. */

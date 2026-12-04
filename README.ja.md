@@ -12,7 +12,7 @@ Home Assistant の統合 [ha-jma](https://github.com/glockpete/ha-jma) のため
 
 ## 必要なもの
 
-- [ha-jma](https://github.com/glockpete/ha-jma) 0.7.0 以降を、1つ以上の地点で設定済みであること
+- [ha-jma](https://github.com/glockpete/ha-jma) 0.7.0 以降を、1つ以上の地点で設定済みであること（0.9.1 以降を推奨。火山の一覧と暑さ指数の地点名には 0.8.0 以降が必要です）
 - Home Assistant 2026.9 以降
 - レーダーを使うときは、ha-jma の `radar_frames` センサーを有効にしてください。全国の予報表を使うときは `japan` センサーを有効にしてください。どちらも初期状態では無効です。
 - 地図のために、ブラウザーが気象庁と国土地理院のサーバー（`base_map` で別の背景地図を選んだ場合は、そのサーバー）に接続できること
@@ -49,7 +49,7 @@ entity: weather.jma_chiyoda
 | `spans` | 数のリスト（km） | `[15, 60, 250, 3000]` | `full` のみ。ズームのプリセット（レーダーの幅が何 km か）。 |
 | `zoom_labels` | 文字列のリスト | `[Local, Area, Region, Japan]` | `full` のみ。各プリセットのボタンの名前。 |
 | `hours` | 1〜72 の整数 | `24` | 1時間ごとの予報を何時間分並べるか。 |
-| `entities` | マッピング | 空 | ha-jma のエンティティを手動で指定します。カードが見つけたものを置き換えるときだけ必要です。役割：`warnings` `rain` `frames` `overview` `feed` `quake` `outlook` `typhoon` `wbgt` `kikikuru` `rain_outlook` `japan` `tsunami` `heat_alert` `sun` |
+| `entities` | マッピング | 空 | ha-jma のエンティティを手動で指定します。カードが見つけたものを置き換えるときだけ必要です。役割：`warnings` `rain` `frames` `overview` `feed` `quake` `outlook` `typhoon` `wbgt` `kikikuru` `rain_outlook` `japan` `tsunami` `heat_alert` `volcano` `sun` |
 | `lightning` | マッピング | 空 | 任意。Blitzortung の落雷表示。`distance` `azimuth` `counter`（エンティティ ID）、`source`（初期値 `blitzortung`）、`minutes`（初期値 `30`）。 |
 | `alert_entity` | エンティティ ID | 空 | 任意。アラートの助言（`advice` `time` `test` `hazard` `level` `guidance` `message` の属性）を持つエンティティ。ha-jma はこのエンティティを作りません。 |
 
