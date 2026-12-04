@@ -3,6 +3,30 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## [0.14.0] - 2026-12-04
+
+### Added
+
+- **Volcanoes** (ha-jma 0.8.0 and later). The card finds `sensor.jma_<place>_volcano` (role `volcano`) on the weather
+  entity's device.
+  - A notice line names the highest volcano at 噴火警戒レベル 2 or more that concerns your place, with "+N more" when
+    there are others. From level 3 it is drawn like the typhoon and tsunami lines. A volcano without levels shows JMA's
+    grade in English instead of "Level N".
+  - The warnings section has a 火山 (Volcanoes) list: a dot in the warning-level colour, the name with a link to the
+    volcano's JMA page, the level or grade, the distance and the report time. Full mode lists every volcano the sensor
+    lists; compact mode lists level 2 and up, and shows the 警報 tab for a volcano at 2 or more even with no weather
+    warning in force.
+  - A volcano sensor that is unavailable or unknown says "Couldn't reach the volcano feed", so a silent feed is never
+    read as "no volcano".
+- **Heat-index point.** The WBGT tile's tooltip names the Ministry of the Environment point ha-jma 0.8.0 and later reads
+  (`station_name`, `station_km`).
+- **Feed problem** names the `volcano` and `forecast` feeds of ha-jma 0.8.0 and later in its own words.
+
+### Changed
+
+- The tests run on jsdom 31.0.1 (was 30.1.3).
+- The README says which ha-jma version each part needs, and recommends 0.9.1.
+
 ## [0.13.2] - 2026-10-25
 
 ### Changed
@@ -96,5 +120,7 @@ there and the list below is the card as it stands.
   now accepts exactly that empty entity and shows a one-line "Add a JMA weather entity" card; every other bad
   configuration still shows its error.
 
+[0.14.0]: https://github.com/glockpete/ha-jma-card/releases/tag/v0.14.0
+[0.13.2]: https://github.com/glockpete/ha-jma-card/releases/tag/v0.13.2
 [0.13.1]: https://github.com/glockpete/ha-jma-card/releases/tag/v0.13.1
 [0.13.0]: https://github.com/glockpete/ha-jma-card/releases/tag/v0.13.0

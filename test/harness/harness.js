@@ -53,6 +53,11 @@
     "sensor.jma_chiyoda_last_earthquake": reg("sensor.jma_chiyoda_last_earthquake", "dev1", "jma", "last_earthquake"),
     "binary_sensor.jma_chiyoda_feed_problem": reg("binary_sensor.jma_chiyoda_feed_problem", "dev1", "jma", "feed_problem"),
   };
+  // volcano=<level 1-5>: a made-up volcano bulletin (ha-jma 0.8.0's attribute shape) at that level, plus one at level 1
+  const volcano = Number(q.get("volcano"));
+  if (volcano >= 1 && volcano <= 5) {
+    entities["sensor.jma_chiyoda_volcano"] = reg("sensor.jma_chiyoda_volcano", "dev1", "jma", "volcano");
+  }
 
   const states = {
     "weather.jma_chiyoda": st("weather.jma_chiyoda", "cloudy", weather),
@@ -74,6 +79,15 @@
       area: "東京都２３区", area_shindo: "2", local_name: "千代田区", local_shindo: "1",
     }),
     "binary_sensor.jma_chiyoda_feed_problem": st("binary_sensor.jma_chiyoda_feed_problem", "off", {}),
+    ...(volcano >= 1 && volcano <= 5 ? { "sensor.jma_chiyoda_volcano": st("sensor.jma_chiyoda_volcano", String(volcano), {
+      count: 2, radius_km: 50, max_listed: 10, report_time: iso(NOW - 2 * 3600000), volcanoes: [
+        { code: "315", name_ja: "箱根山", name_en: "Hakoneyama", level: volcano, level_system: true, kind_code: String(10 + volcano),
+          kind_ja: `噴火警戒レベル${volcano}`, kind_en: `Level ${volcano}`, headline: "（made up for the harness）", report_time: iso(NOW - 2 * 3600000),
+          relevance: "distance", distance_km: 76.3, jma_url: "https://www.jma.go.jp/bosai/map.html#contents=volcano" },
+        { code: "314", name_ja: "富士山", name_en: "Fujisan", level: 1, level_system: true, kind_code: "11", kind_ja: "噴火警戒レベル1",
+          kind_en: "Level 1 (Potential for increased activity)", report_time: iso(NOW - 30 * 86400000), relevance: "distance", distance_km: 98.1,
+          jma_url: "https://www.jma.go.jp/bosai/map.html#contents=volcano" },
+      ] }) } : {}),
     "sun.sun": st("sun.sun", daytime ? "above_horizon" : "below_horizon", { next_rising: iso(rise), next_setting: iso(set) }),
   };
 

@@ -73,8 +73,8 @@ The screenshots show example data for Chiyoda, Tokyo.
   feels-like temperature and JMA's weather icon.
 - **Warnings.** Chips in JMA's warning colours, highest level first, and the キキクル risk level. A feed that cannot be
   reached never reads as "nothing in force".
-- **Notice lines**, only when there is something to say: tsunami, heat-stroke alert, feed problem, earthquake feed
-  reconnecting, and advice from an optional alert entity. In compact mode also a typhoon within 500 km and a
+- **Notice lines**, only when there is something to say: tsunami, heat-stroke alert, a volcano at 噴火警戒レベル 2 or
+  higher, feed problem, earthquake feed reconnecting, and advice from an optional alert entity. In compact mode also a typhoon within 500 km and a
   lightning strike within 50 km.
 - **Next-hour rain chart** from the 5-minute nowcast, and the rain outlook for the hours after.
 - **Radar.** A thumbnail in compact mode. In full mode a loop (play, scrub, zoom presets) with map layers: rain
@@ -83,6 +83,8 @@ The screenshots show example data for Chiyoda, Tokyo.
 - **Hourly forecast, 7-day list and details** (humidity, pressure, wind, the day's maximum gust, rain, sunshine,
   sunrise and sunset, the heat index WBGT, the last earthquake). In compact mode they sit in a drop-down under the
   radar.
+- **Volcanoes.** The volcanoes that concern your place (from ha-jma 0.8.0's volcano sensor), each with its level, its
+  distance and a link to its JMA page, in the warnings section: every one in full mode, level 2 and up in compact mode.
 - **Full mode only:** a typhoon section with the track on the map, and a nationwide forecast table (全国).
 - **Entities found for you.** Give the card one weather entity; it finds the rest on the same device.
 - **A visual editor**, light and dark themes that follow Home Assistant, and card-mod friendly colour variables.
@@ -90,7 +92,8 @@ The screenshots show example data for Chiyoda, Tokyo.
 ## Requirements
 
 - The [ha-jma](https://github.com/glockpete/ha-jma) integration, version 0.7.0 or newer, set up for at least one
-  place. The card reads the integration's entities: a weather entity (for example `weather.jma_chiyoda`) and its
+  place. 0.9.1 or newer is recommended: the volcano list and the heat-index point name need 0.8.0. With several places
+  (ha-jma 0.9.0 and later), add one card per place and give each that place's weather entity. The card reads the integration's entities: a weather entity (for example `weather.jma_chiyoda`) and its
   sensors.
 - Home Assistant 2026.9 or newer. This is the minimum declared in `hacs.json`.
 - For the radar, enable the integration's `radar_frames` sensor, and for the nationwide table the `japan` sensor.
@@ -213,12 +216,13 @@ The card finds the ha-jma entities that belong to the same device as your weathe
 | `quake` | `sensor.jma_<place>_last_earthquake` | the last-earthquake line and the quake-feed notice |
 | `outlook` | `sensor.jma_<place>_warning_outlook` | JMA's 3-hourly warning outlook |
 | `typhoon` | `sensor.jma_<place>_typhoon` | typhoon lines and the track |
-| `wbgt` | `sensor.jma_<place>_wbgt` | the heat-index tile. The integration creates it for the Tokyo office only |
+| `wbgt` | `sensor.jma_<place>_wbgt` | the heat-index tile, with the Ministry's point in its tooltip. ha-jma 0.7.0 creates it for the Tokyo office only, 0.8.0 and later for every office |
 | `kikikuru` | `sensor.jma_<place>_kikikuru` | the キキクル chip |
 | `rain_outlook` | `sensor.jma_<place>_rain_outlook` | the rain outlook after the next hour |
 | `japan` | `sensor.jma_<place>_japan` | the nationwide table. Disabled by default in ha-jma: enable it for the table |
 | `tsunami` | `sensor.jma_<place>_tsunami` | the tsunami notice |
 | `heat_alert` | `sensor.jma_<place>_heat_alert` | the heat-stroke notice |
+| `volcano` | `sensor.jma_<place>_volcano` | the volcano notice and the 火山 list. ha-jma 0.8.0 or newer |
 | `sun` | `sun.sun` (Home Assistant's own) | day or night for the icons, and sunrise and sunset |
 
 `<place>` is the lower-case English name of the municipality, for example `chiyoda`. The card matches the entities by

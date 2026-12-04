@@ -29,7 +29,7 @@
  * string; every value from a state or attribute goes in through textContent / src / title.
  */
 
-const CARD_VERSION = "0.13.2";
+const CARD_VERSION = "0.14.0";
 const CARD_TAG = "ha-jma-card";
 // The last-resort time zone, used only when Home Assistant gives none. JMA's own calendar (the nationwide day, the
 // 17:00 issue) is Japan's, so that logic uses JST whatever zone the display uses.
@@ -209,6 +209,7 @@ const SIBLING_KEYS = {
   japan: "japan",               // disabled by default in ha-jma: enable it for the nationwide table
   tsunami: "tsunami",
   heat_alert: "heat_alert",
+  volcano: "volcano",           // ha-jma 0.8.0 and later
 };
 const SIBLING_ROLES = Object.keys(SIBLING_KEYS);
 const ENTITY_ROLES = [...SIBLING_ROLES, "sun"];
@@ -1533,7 +1534,7 @@ function nearestStrikePill(strikes, home, maxKm) {
 const TY_NEAR_KM = 300;   // the typhoon line's dot turns amber at this closest approach or less
 /** Feeds of the feed_problem binary sensor, as the feed-problem line names them. */
 const FEED_NAMES = { warnings: "警報", amedas: "AMeDAS", amedas_station: "AMeDAS station", hourly: "hourly forecast",
-  nowcast: "nowcast", quake: "quake" };
+  nowcast: "nowcast", quake: "quake", forecast: "forecast", volcano: "噴火警報 volcano" };
 
 /**
  * The temperature unit the weather entity shows: its `temperature_unit` attribute (°C, °F or K), else °C. Home Assistant
@@ -1677,6 +1678,57 @@ function heatNotices(h) {
   return out;
 }
 
+// ---- volcanoes (ha-jma 0.8.0+: sensor.jma_<place>_volcano)
+/** A volcano entry's level on ha-jma's 0-5 scale, or null (a kind code ha-jma cannot place). */
+function volcanoLevel(v) {
+  const n = v && num(v.level);
+  return n != null && n >= 0 && n <= 5 ? Math.round(n) : null;
+}
+
+/**
+ * The volcanoes that concern the place, from the volcano sensor's attributes, highest level first (the sensor's own order
+ * is kept for ties: then the nearest). Entries without a usable level, or without a name, are left out. [] when the
+ * sensor is missing, unavailable or unknown.
+ */
+function volcanoList(st) {
+  const a = liveAttrs(st);
+  const list = a && Array.isArray(a.volcanoes) ? a.volcanoes : [];
+  return list
+    .filter((v) => v && typeof v === "object" && volcanoLevel(v) != null && (nonEmptyStr(v.name_ja) || nonEmptyStr(v.name_en)))
+    .map((v, i) => ({ v, i }))
+    .sort((x, y) => volcanoLevel(y.v) - volcanoLevel(x.v) || x.i - y.i)
+    .map((x) => x.v);
+}
+
+/** "Level 3" for a 噴火警戒レベル volcano; JMA's grade in English for one without levels (ha-jma's kind_en, shortened). */
+function volcanoGrade(v) {
+  const en = nonEmptyStr(v.kind_en) ? v.kind_en.trim() : "";
+  if (v.level_system === true || /^Level \d/.test(en)) return `Level ${volcanoLevel(v)}`;
+  return en || `Level ${volcanoLevel(v)} (ha-jma scale)`;
+}
+
+/**
+ * The volcano notice line: the highest volcano at level 2 or more that concerns the place (0 or 1 line; detail says how
+ * many more), and "Couldn't reach the volcano feed" while the sensor is unavailable or unknown, so a silent feed never reads
+ * as "no volcano". Level 3 and up is an accent line. Nothing while the sensor is absent (ha-jma before 0.8.0, or disabled).
+ */
+function volcanoNotices(st) {
+  if (!st) return [];
+  if (!liveAttrs(st) || num(st.state) == null) {
+    return [{ kind: "volcanounav", mark: "muted", detail: "", parts: [{ text: "Couldn't reach the volcano feed" }], title: "" }];
+  }
+  const up = volcanoList(st).filter((v) => volcanoLevel(v) >= 2);
+  if (!up.length) return [];
+  const top = up[0];
+  const lv = volcanoLevel(top);
+  const name = nonEmptyStr(top.name_ja) ? top.name_ja.trim() : top.name_en.trim();
+  const en = nonEmptyStr(top.name_en) && nonEmptyStr(top.name_ja) ? top.name_en.trim() : "";
+  return [{ kind: "volcano", mark: lv >= 3 ? "accent" : "muted",
+    parts: [{ text: name.replace(/ /g, NBSP), strong: true }, ...(en ? [{ text: en.replace(/ /g, NBSP), muted: true }] : []), { text: `·${NBSP}${volcanoGrade(top)}` }],
+    detail: up.length > 1 ? `+${up.length - 1} more` : "",
+    title: [nonEmptyStr(top.kind_ja) ? top.kind_ja.trim() : "", nonEmptyStr(top.headline) ? top.headline.trim() : ""].filter(Boolean).join(" · ") }];
+}
+
 const ADVICE_HAZARDS = { quake: "earthquake", warning: "weather warning", typhoon: "typhoon", tsunami: "tsunami", heat: "heat", eew: "earthquake" };
 
 /**
@@ -1730,7 +1782,7 @@ function alertNotices(st, opt) {
     eew.push({ kind: "eew", mark: "accent", detail: whenText(issued, opt.now, opt.tz),
       parts: [{ text: "Earthquake early warning", strong: true }, { text: `· ${la.message}` }], title: String(st.alert_latest.state) });
   }
-  return [...eew, ...(ownT ? [...ts, ...ad, ...he] : [...ts, ...he, ...ad])];
+  return [...eew, ...(ownT ? [...ts, ...ad, ...he] : [...ts, ...he, ...ad]), ...volcanoNotices(st.volcano)];
 }
 
 /**
@@ -1824,7 +1876,7 @@ function attributionCredits(ctx) {
 const EDITOR_ROLE_LABELS = {
   warnings: "Warnings", rain: "Rain next hour", frames: "Radar frames", overview: "Overview", feed: "Feed problem",
   quake: "Last earthquake", outlook: "Warning outlook", typhoon: "Typhoon", wbgt: "Heat index (WBGT)", kikikuru: "Kikikuru",
-  rain_outlook: "Rain outlook (15 h)", japan: "Japan forecasts", tsunami: "Tsunami", heat_alert: "Heat alert", sun: "Sun",
+  rain_outlook: "Rain outlook (15 h)", japan: "Japan forecasts", tsunami: "Tsunami", heat_alert: "Heat alert", volcano: "Volcano", sun: "Sun",
 };
 const EDITOR_LABELS = {
   entity: "Weather entity", title: "Title", icon: "Icon", mode: "Mode", square: "Square (1:1) while closed",
@@ -1913,7 +1965,7 @@ const helpers = {
   rainOutlookText, rainFromSuffix, fillTemplate, availableLayers, layerZoom, evenOnly, layerZoomIdx, layerTimeline,
   layerStamp, nextMember, typhoonNumber, typhoonPill, typhoonLines, projectPoint, kmToPx, typhoonGeometry, wbgtBand,
   typhoonParts, typhoonPartsEn, typhoonNumberEn, timeOnDayEn, nowBlock, chipColours, topBlock, tsunamiNotices, heatNotices,
-  adviceNotices, alertNotices, nearestStrikePill, conditionWords, nbUnit,
+  adviceNotices, alertNotices, nearestStrikePill, volcanoLevel, volcanoList, volcanoGrade, volcanoNotices, conditionWords, nbUnit,
   BAND_LABELS, BAND_COLOURS, BAND_HEIGHT, INTENSITY, DEFAULTS, LAYER_DEFS, RISK_SUBS, CARD_VERSION,
   jmaSymbol, dayKey, fmtHour, endHour, mdHourJa, dayTimeEn, maxLevel, layerUsable,
   TILE_RETRY_MS, retryTileOnce,
@@ -2262,6 +2314,7 @@ if (typeof HTMLElement !== "undefined") {
             ${full ? "" : `${jtext}<div class="tabs" role="tablist"></div>`}
             <section class="warnings" data-tab="warnings"><h3>警報・注意報 <span>Warnings</span></h3><div class="wlist"></div><div class="headline"></div>
               <div class="kiki" hidden><span class="kt"></span><span class="kv"></span></div>
+              <div class="volc" hidden><div class="vh">火山 <span>Volcanoes</span></div><div class="vlist"></div></div>
               <div class="ol" hidden><div class="olh">今後24時間 <span>Next 24 h · 警報級の可能性</span></div><div class="olcells"></div><div class="olnote" hidden></div><div class="olkey">colour = warning level JMA expects · mm = max 1-h rain</div></div>
               <a class="jma" target="_blank" rel="noopener">JMA warning page ↗</a></section>
             <section class="hourly" data-tab="hourly"><h3>毎時 <span>Next 24 hours · Open-Meteo (JMA MSM)</span></h3><div class="hstrip"></div><div class="hkey" hidden>雲量 · bottom row = cloud cover %</div></section>
@@ -2305,7 +2358,7 @@ if (typeof HTMLElement !== "undefined") {
         hstrip: $(".hstrip"), hkey: $(".hkey"), pops: $(".pops"), days: $(".days"), wkey: $(".wkey"), tiles: $(".tiles"), drows: $(".drows"),
         otext: $(".otext"), overview: $(".overview"), tabs: $(".tabs"),
         olook: $(".olook"), olookText: $(".olook > .olt"),
-        kiki: $(".kiki"), kikiT: $(".kiki > .kt"), kikiV: $(".kiki > .kv"),
+        kiki: $(".kiki"), kikiT: $(".kiki > .kt"), kikiV: $(".kiki > .kv"), volc: $(".volc"), vlist: $(".vlist"),
         ol: $(".ol"), olcells: $(".olcells"), olnote: $(".olnote"),
         typhoon: $(".typhoon"), tylist: $(".tylist"), tyo: $(".tyo"),
         bolts: $(".bolts"), cities: $(".cities"), lnote: $(".lnote"),
@@ -2610,7 +2663,7 @@ if (typeof HTMLElement !== "undefined") {
       const { chips, notices } = topBlock({
         warnings: this._st("warnings"), feed: this._st("feed"), kikikuru: this._st("kikikuru"), typhoon: this._st("typhoon"),
         lightning_distance: this._st("lightning_distance"), lightning_azimuth: this._st("lightning_azimuth"),
-        tsunami: this._st("tsunami"), heat_alert: this._st("heat_alert"), alert_latest: this._st("alert_latest"), quake: this._st("quake"),
+        tsunami: this._st("tsunami"), heat_alert: this._st("heat_alert"), volcano: this._st("volcano"), alert_latest: this._st("alert_latest"), quake: this._st("quake"),
       }, { full: this._full, tz: this._tz, warningsId: this._id("warnings") || "the warnings sensor", now: Date.now(), ...this._strikeInput() });
       e.chips.replaceChildren(...chips.map((c) => {
         const p = el("span", "wchip", c.text);
@@ -3293,7 +3346,12 @@ if (typeof HTMLElement !== "undefined") {
 
     _warningsInForce() {
       const s = this._st("warnings");
-      return ((s && s.attributes.warnings) || []).length > 0;
+      return ((s && s.attributes.warnings) || []).length > 0 || this._volcanoUp();
+    }
+
+    /** A volcano at level 2 or more concerns the place (the compact 警報 tab then shows, for its 火山 list). */
+    _volcanoUp() {
+      return volcanoList(this._st("volcano")).some((v) => volcanoLevel(v) >= 2);
     }
 
     _renderTabs() {
@@ -3319,8 +3377,8 @@ if (typeof HTMLElement !== "undefined") {
       const unav = !s || s.state === "unavailable" || s.state === "unknown";
       const a = (!unav && s.attributes) || {};
       const list = a.warnings || [];
-      // compact: the section only exists while something is in force (the chips already say so)
-      e.warnings.hidden = !this._full && !list.length;
+      // compact: the section only exists while something is in force (the chips already say so), or a volcano is at 2+
+      e.warnings.hidden = !this._full && !list.length && !this._volcanoUp();
       e.warnings.classList.toggle("stale", unav);
       if (unav) {
         e.wlist.appendChild(el("div", "muted", "Couldn't reach the warnings feed"));
@@ -3344,7 +3402,53 @@ if (typeof HTMLElement !== "undefined") {
       if (url) e.jma.href = url; else e.jma.removeAttribute("href");
       e.jma.hidden = !url;
       this._renderKikikuru(a.area_name);
+      this._renderVolcanoes();
       this._renderOutlookStrip();
+    }
+
+    /**
+     * 火山: one row per volcano that concerns the place (the volcano sensor's list): a dot in the warning-level colour from
+     * level 2, the name, then the grade, the distance (a bulletin matched by distance) and the report time, with a link to
+     * the volcano's JMA page. Full mode lists level 1 too; compact only from level 2 (the tab is about what is in force).
+     */
+    _renderVolcanoes() {
+      const e = this._el;
+      if (!e.volc) return;
+      const st = this._st("volcano");
+      e.volc.hidden = !st;
+      if (!st) return;
+      e.vlist.replaceChildren();
+      const live = !!liveAttrs(st) && num(st.state) != null;
+      e.volc.classList.toggle("stale", !live);
+      if (!live) { e.vlist.appendChild(el("div", "muted", "Couldn't reach the volcano feed")); return; }
+      const list = volcanoList(st).filter((v) => this._full || volcanoLevel(v) >= 2);
+      if (!list.length) {
+        e.vlist.appendChild(stateRow("mdi:check-circle-outline", "噴火警報の対象となる火山はありません · no volcano at level 2 or more"));
+        e.volc.hidden = !this._full;
+        return;
+      }
+      for (const v of list) {
+        const lv = volcanoLevel(v);
+        const row = el("div", "wrow");
+        const dot = el("span", "wdot");
+        dot.style.background = lv >= 2 ? chipColours(LEVEL_COLOURS[lv]).bg : "transparent";
+        const name = nonEmptyStr(v.name_ja) ? v.name_ja.trim() : v.name_en.trim();
+        const url = safeJmaUrl(v.jma_url);
+        let nameEl;
+        if (url) {
+          nameEl = el("a", "wname", name);
+          nameEl.href = url;
+          nameEl.target = "_blank";
+          nameEl.rel = "noopener";
+        } else nameEl = el("span", "wname", name);
+        const km = num(v.distance_km);
+        const t = toDate(v.report_time);
+        const bits = [nonEmptyStr(v.name_en) && nonEmptyStr(v.name_ja) ? v.name_en.trim() : "", volcanoGrade(v),
+          km != null ? kmText(km) : "", t ? fmtTime(t, this._tz) : ""].filter(Boolean);
+        row.append(dot, nameEl, el("span", "wen", bits.join(" · ")));
+        row.title = [nonEmptyStr(v.kind_ja) ? v.kind_ja.trim() : "", nonEmptyStr(v.headline) ? v.headline.trim() : ""].filter(Boolean).join(" · ");
+        e.vlist.appendChild(row);
+      }
     }
 
     /** 「キキクル(the ward) 浸水 0 · 土砂 0 · 洪水 0」, the legend's word (and colour) from level 1. */
@@ -3623,7 +3727,11 @@ if (typeof HTMLElement !== "undefined") {
       const wbSt = this._st("wbgt");
       const wbV = liveAttrs(wbSt) ? num(wbSt.state) : null;
       const wbBand = wbgtBand(wbV);
-      if (wbBand) tiles.push(["暑さ指数 WBGT", `${wbV.toFixed(1)}\u00a0°C`, "today max", wbBand]);
+      // ha-jma 0.8.0+ names the Ministry's point it reads (station_name, station_km): in the tile's tooltip
+      const wbA = liveAttrs(wbSt) || {};
+      const wbKm = num(wbA.station_km);
+      const wbPt = nonEmptyStr(wbA.station_name) ? `環境省 WBGT point: ${wbA.station_name.trim()}${wbKm != null ? ` (${kmText(wbKm)})` : ""}` : "";
+      if (wbBand) tiles.push(["暑さ指数 WBGT", `${wbV.toFixed(1)}\u00a0°C`, "today max", wbBand, wbPt]);
       add("Pressure", a.pressure != null ? `${Math.round(a.pressure)} ${a.pressure_unit || "hPa"}` : null);
       add("Wind", a.wind_speed != null ? `${Number(a.wind_speed).toFixed(1)} ${a.wind_speed_unit || ""}`.trim() : null, compass(a.wind_bearing));
       // AMeDAS gives the day's MAXIMUM gust (with its time), not a current gust
@@ -3653,10 +3761,11 @@ if (typeof HTMLElement !== "undefined") {
       // Observed is a row under the tiles, not a tenth tile (9 tiles = 3 x 3, no orphan hole)
       const observed = [obsAt ? fmtTime(obsAt, tz) : "", amedas].filter(Boolean).join(" · ");
       e.tiles.replaceChildren();
-      for (const [label, value, note, band] of tiles) {
+      for (const [label, value, note, band, tip] of tiles) {
         const t = el("div", `tile${band ? ` wbgt${band.tone ? ` ${band.tone}` : band.level === 2 ? " warn" : ""}` : ""}`);
         t.append(el("span", "tl", label), el("b", "", value));
         if (note) t.appendChild(el("span", "tn", note));
+        if (tip) t.title = tip;
         if (band) {
           // the band word stays ink; a mark before it from 警戒 (25): attention, hazard at 危険 (31)
           const w = el("span", "bw", band.word);
@@ -3829,11 +3938,12 @@ if (typeof HTMLElement !== "undefined") {
         /* attention (needs you) = seal */
         .note.accent { --dot: var(--jc-accent); }
         /* a near typhoon is an alarm: filled error container, ink on it */
-        .note.accent.k-typhoon, .note.accent.k-tsunami, .note.accent.k-heatspecial { padding: 8px 12px; border-radius: 8px; align-items: center; background: var(--jc-error-container);
+        .note.accent.k-typhoon, .note.accent.k-tsunami, .note.accent.k-heatspecial, .note.accent.k-volcano { padding: 8px 12px; border-radius: 8px; align-items: center; background: var(--jc-error-container);
           color: var(--jc-on-error-container); --dot: var(--jc-on-error-container); }
         .note.accent.k-typhoon > .nw > .m, .note.accent.k-typhoon > .nd,
-        .note.accent.k-tsunami > .nw > .m, .note.accent.k-tsunami > .nd, .note.accent.k-heatspecial > .nw > .m, .note.accent.k-heatspecial > .nd { color: inherit; }
-        .note.accent.k-typhoon::before, .note.accent.k-tsunami::before, .note.accent.k-heatspecial::before { transform: none; align-self: center; }
+        .note.accent.k-tsunami > .nw > .m, .note.accent.k-tsunami > .nd, .note.accent.k-heatspecial > .nw > .m, .note.accent.k-heatspecial > .nd,
+        .note.accent.k-volcano > .nw > .m, .note.accent.k-volcano > .nd { color: inherit; }
+        .note.accent.k-typhoon::before, .note.accent.k-tsunami::before, .note.accent.k-heatspecial::before, .note.accent.k-volcano::before { transform: none; align-self: center; }
         .note > .nw { min-width: 0; overflow-wrap: anywhere; }
         .note > .nw > .b { font-weight: var(--ha-font-weight-medium, 500); }
         .note > .nw > .m { margin-left: 4px; color: var(--jc-muted); }
@@ -4047,6 +4157,12 @@ if (typeof HTMLElement !== "undefined") {
         .kiki > .kv > .kp > i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 4px; vertical-align: -1px;
           outline: 1px solid var(--jc-muted); outline-offset: -1px; }
         .warnings > .kiki.stale > .kv { color: var(--jc-muted); }
+        .warnings > .volc { margin-top: 12px; }
+        .warnings > .volc > .vh { font-size: 14px; line-height: 20px; letter-spacing: 0.25px; font-weight: var(--ha-font-weight-medium, 500); }
+        .warnings > .volc > .vh > span { font-weight: normal; color: var(--jc-muted); }
+        .warnings > .volc a.wname { text-decoration: none; }
+        .warnings > .volc a.wname:hover { text-decoration: underline; }
+        .warnings > .volc.stale > .vlist { color: var(--jc-muted); }
         .warnings > .ol { margin-top: 12px; }
         .ol > .olh { font-size: 14px; line-height: 20px; letter-spacing: 0.25px; font-weight: var(--ha-font-weight-medium, 500); margin-bottom: 8px; }
         .ol > .olh > span { font-size: 12px; line-height: 16px; letter-spacing: 0.4px; font-weight: var(--ha-font-weight-normal, 400); color: var(--jc-muted); margin-left: 4px; }
