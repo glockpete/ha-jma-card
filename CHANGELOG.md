@@ -3,6 +3,14 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- **README:** the CI badges, the Open in HACS button and the two install procedures are marked GitHub-only with
+  `ha-marketplace:exclude` comments, so the Home Assistant Marketplace (Home Assistant 2026.12 and newer) leaves them
+  out, as ha-jma's README already does.
+
 ## [0.14.0] - 2026-12-04
 
 ### Added

@@ -1,9 +1,11 @@
+<!-- ha-marketplace:exclude-start -->
 <p align="center">
   <a href="https://github.com/glockpete/ha-jma-card/actions/workflows/validate.yml"><img alt="Validate" src="https://github.com/glockpete/ha-jma-card/actions/workflows/validate.yml/badge.svg"></a>
   <a href="https://github.com/glockpete/ha-jma-card/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/glockpete/ha-jma-card/actions/workflows/tests.yml/badge.svg"></a>
   <a href="https://github.com/hacs/integration"><img alt="HACS custom repository" src="https://img.shields.io/badge/HACS-Custom-orange.svg"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue.svg"></a>
 </p>
+<!-- ha-marketplace:exclude-end -->
 
 # JMA Weather Card (Unofficial)
 
@@ -18,9 +20,11 @@ weather data by itself. The services that stand behind it are listed in [Attribu
 > **Do not use it for evacuation or safety decisions, and do not rely on it as your only way to learn of a
 > danger.** It is a convenience for a dashboard, not a warning system.
 
+<!-- ha-marketplace:exclude-start -->
 <p align="center">
   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=glockpete&repository=ha-jma-card&category=plugin"><img alt="Open your Home Assistant instance and open this repository in HACS" src="https://my.home-assistant.io/badges/hacs_repository.svg"></a>
 </p>
+<!-- ha-marketplace:exclude-end -->
 
 日本語 / Japanese: [README.ja.md](README.ja.md)
 
@@ -103,6 +107,10 @@ The screenshots show example data for Chiyoda, Tokyo.
 
 ## Install
 
+The card is one JavaScript file, `ha-jma-card.js`, with no other files to install.
+
+<!-- ha-marketplace:exclude-start -->
+
 ### With HACS
 
 1. Select the **Open in HACS** button above. Or, in HACS, open the three-dot menu, select **Custom repositories**,
@@ -128,6 +136,8 @@ The screenshots show example data for Chiyoda, Tokyo.
    ```
 
 3. Reload the browser page.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
